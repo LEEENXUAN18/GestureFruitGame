@@ -1,14 +1,14 @@
-
-
-// Camera Section
+// Camera
 const video = document.getElementById("video");
 
-// Canvas (Fruit/Basket/Score)
+// Canvas
 const canvas = document.createElement("canvas");
 const ctx = canvas.getContext("2d");
 document.body.appendChild(canvas);
 
-// Full Screen
+// =======================
+// 📱 Responsive Fix
+// =======================
 function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -16,39 +16,36 @@ function resize() {
 resize();
 window.addEventListener("resize", resize);
 
-
+// =======================
+// Game variables
+// =======================
 
 // Basket
-let basketX = 300;
+let basketX = 0;
 
-// Fruit System
+// Fruits
 const fruits = ["🍎", "🍌", "🍇", "🍓", "🍉"];
 let currentFruit = "🍎";
 
-let fruitX = Math.random() * window.innerWidth;
+let fruitX = 0;
 let fruitY = 0;
-
-
-
 
 // Score
 let score = 0;
 
-// Hand tracking
+// Hand
 let lastX = 0;
 
-// Pause
+// ⏸Pause
 let isPaused = false;
 
-
-
-// Sounds
+// 🔊 Sounds
 const catchSound = new Audio("catch.mp3");
 const pauseSound = new Audio("pause.mp3");
 
-
-
-// MediaPipe (Recognize your hand)
+// =======================
+// MediaPipe
+// =======================
 const hands = new Hands({
     locateFile: (file) => {
         return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -64,8 +61,6 @@ hands.setOptions({
 
 hands.onResults(onResults);
 
-
-
 // Camera
 const camera = new Camera(video, {
     onFrame: async () => {
@@ -77,11 +72,10 @@ const camera = new Camera(video, {
 
 camera.start();
 
-
-
-// Fist detection function
+// =======================
+// Fist detection
+// =======================
 function isFist(landmarks) {
-
     const tips = [8, 12, 16, 20];
     let closed = 0;
 
@@ -94,29 +88,26 @@ function isFist(landmarks) {
     return closed >= 4;
 }
 
-
-
-
-// Redraw the image for each frame
+// =======================
+// Main loop
+// =======================
 function onResults(results) {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-
-    // background
+    // 📷 background
     ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
 
-
-
-    // Gesture recognition
+    // =======================
+    // Hand tracking
+    // =======================
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
 
         const landmarks = results.multiHandLandmarks[0];
 
         lastX = landmarks[8].x;
 
-
-    // Stop (stone hand)
+        // ✊ pause
         if (isFist(landmarks)) {
             if (!isPaused) {
                 isPaused = true;
@@ -126,9 +117,7 @@ function onResults(results) {
             isPaused = false;
         }
 
-
-
-    // Hand (21 points)
+        // draw hand
         drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
             color: "lime",
             lineWidth: 3
@@ -140,59 +129,80 @@ function onResults(results) {
         });
     }
 
+    // =======================
+    // Responsive basket fix
+    // =======================
+    const basketWidth = 100;
+    basketX += ((lastX * canvas.width) - basketWidth / 2 - basketX) * 0.25;
 
-// Basket movement
-    basketX += ((lastX * canvas.width - 40) - basketX) * 0.25;
+    // keep inside screen
+    basketX = Math.max(0, Math.min(canvas.width - basketWidth, basketX));
 
-
-// Fruit falling
+    // =======================
+    // Fruit falling
+    // =======================
     if (!isPaused) {
         fruitY += 3;
     }
 
-// Basket
-    ctx.font = "50px Arial";
+
+    // =======================
+    // Draw
+    // =======================
+
+    // basket (bigger on mobile)
+    const basketSize = canvas.width < 768 ? 60 : 50;
+
+    ctx.font = `${basketSize}px Arial`;
     ctx.fillText("🧺", basketX, canvas.height - 60);
 
-// Fruits
-    ctx.font = "30px Arial";
-    ctx.fillText(currentFruit, fruitX - 15, fruitY + 10);
+    // Fruit
+    const fruitSize = canvas.width < 768 ? 40 : 30;
 
+    ctx.font = `${fruitSize}px Arial`;
+    ctx.fillText(currentFruit, fruitX, fruitY);
 
-// Collision detection
+    // =======================
+    // Collision
+    // =======================
     if (
-        fruitY > canvas.height - 80 &&
+        fruitY > canvas.height - 100 &&
         fruitX > basketX &&
-        fruitX < basketX + 100
+        fruitX < basketX + basketWidth
     ) {
         score++;
         catchSound.play();
         resetFruit();
     }
 
-
-// Drop
+    // miss
     if (fruitY > canvas.height) {
         resetFruit();
     }
 
-// Score
+    // =======================
+    // Score UI
+    // =======================
     ctx.fillStyle = "white";
-    ctx.font = "24px Arial";
+    ctx.font = canvas.width < 768 ? "28px Arial" : "24px Arial";
     ctx.fillText("Score: " + score, 20, 40);
 
-// Pause
+    // =======================
+    // Pause UI
+    // =======================
     if (isPaused) {
         ctx.fillStyle = "red";
-        ctx.font = "40px Arial";
-        ctx.fillText("PAUSED ", canvas.width / 2 - 100, 100);
+        ctx.font = canvas.width < 768 ? "50px Arial" : "40px Arial";
+        ctx.fillText("PAUSED ✊", canvas.width / 2 - 120, 100);
     }
 }
 
-
-// Reset and Random Fruits
+// =======================
+// Reset fruit
+// =======================
 function resetFruit() {
     fruitX = Math.random() * canvas.width;
     fruitY = 0;
+
     currentFruit = fruits[Math.floor(Math.random() * fruits.length)];
 }
